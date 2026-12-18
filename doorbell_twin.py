@@ -78,7 +78,12 @@ class Detector:
 
     def step(self, t, p):
         k = int(np.argmax(p)); lab = self.labels[k]
-        if lab in self.ignore or p[k] < self.thr:
+        threshold = (
+            self.thr.get(lab, self.thr.get("_default", 0.8))
+            if isinstance(self.thr, dict)
+            else self.thr
+        )
+        if lab in self.ignore or p[k] < threshold:
             self.last, self.run = None, 0
             return None
         self.run = self.run + 1 if lab == self.last else 1
@@ -113,7 +118,11 @@ def run_twin(team, word_path, gest_path, settings, audio, imu):
     wm, gm = Model(word_path), Model(gest_path)
     mf = features(audio.astype(np.float32) / 32767, FS, WIN, HOP, NFFT, MELS, MFCC).astype(np.float32)
     wd = Detector(WORDS, ("_unknown", "_silence"), S["word_thr"], int(S["word_need"]), S["word_cool"])
-    gd = Detector(GESTURES, ("idle",), S["gest_thr"], int(S["gest_need"]), S["gest_cool"])
+    gest_thresholds = {
+    "_default": S["gest_thr"],
+        **S.get("gest_thr_by_label", {})
+    }
+    gd = Detector(GESTURES, ("idle",), gest_thresholds, int(S["gest_need"]), S["gest_cool"])
     door = Door(S["awake"])
     timeline = []
     for j in range(FRAMES - 1, len(mf), int(S["word_hop"])):

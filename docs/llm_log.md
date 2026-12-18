@@ -1,4 +1,4 @@
-### Debugging Log 01 — Activation Calibration Output Mismatch
+### LLM Log 01 — Activation Calibration Output Mismatch
 
 **Component:** Custom Quantisation — `calibrate()`  
 **Functionality:** Post-training quantisation (PTQ) and quantisation-aware training (QAT) support.
@@ -70,3 +70,54 @@ The returned list should contain exactly two positive values.
 | 5 | Evaluate on the continuous day-1 scene and explain errors | Twin run with kit defaults, plus a cell listing the model's windows around each missed and false gesture | Checked each cause against the twin's event and action lists around the error times | — |
 | 6 | Gesture-variability evidence for Responsible AI | A cell running the saved model on the held-out windows of all 30 team "styles" from `team_motion.py` | Numbers taken from the cell output | First draft of the write-up said shake was the lowest class for "24" styles and that the worst five styles "all" had low amplitude; the output shows 25 (lowest or tied) and one of the five has amplitude 1.17. Corrected before saving |
 | 7 | Write observations, viva notes and a reproducibility note | `docs/gesture_observations.md`, `docs/gesture_viva_notes.md`, `docs/reproducibility.md`; a guard in the gesture save cell so an existing `model_gesture.npz` is never overwritten | Re-ran the notebook after adding the guard: `model_gesture.npz` md5 unchanged (`c44a985c…`), word model unchanged | — |
+
+# LLM Log 02 – Class-Specific Confidence Threshold for Urgent Gesture Detection
+
+### Observation
+
+During Day 2 validation, Candidate C (`word_thr=0.8`, `gest_thr=0.9`, `gest_need=2`) improved gesture precision from 0.75 to 0.86 and maintained gesture recall at 0.96. However, it missed one urgent alert associated with a true shake gesture.
+
+### Investigation
+
+The missed shake occurred at approximately 281.149 seconds.
+
+Inspection of the gesture model's sliding-window predictions revealed:
+
+| Time (s) | Predicted gesture | Confidence |
+|---:|---|---:|
+| 281.20 | Shake | 0.854 |
+| 281.40 | Shake | 0.998 |
+| 281.60 | Shake | 0.856 |
+| 281.80 | Shake | 1.000 |
+
+The detector requires two consecutive predictions to exceed the configured confidence threshold. At a global threshold of 0.9, neither consecutive pair qualifies because the first prediction in each pair falls below the threshold.
+
+The preceding knock was detected at 279.2 seconds. The 2-second gesture cooldown had elapsed by the time the shake predictions became eligible. Therefore, the missed urgent alert was attributable to the confidence threshold rather than cooldown suppression.
+
+### Proposed Modification
+
+Introduce class-specific gesture confidence thresholds while retaining the existing consecutive-prediction requirement and cooldown:
+
+- Default gesture threshold: 0.9.
+- Shake threshold: 0.8.
+- Gesture consecutive requirement: 2.
+- Gesture cooldown: 2.0 seconds.
+
+This allows moderately confident shake predictions to qualify without lowering the confidence threshold for other gesture classes.
+
+### Evaluation Plan
+
+Test the modification on both Day 1 and Day 2 using the same frozen models and scenes.
+
+Compare:
+- Gesture precision and recall.
+- Action precision and recall.
+- Urgent-alert detection.
+- False urgent alerts.
+- False wake-ups per streamed hour.
+
+### Status
+
+**Proposed; not yet evaluated.**
+
+The modification is an experimental hypothesis. It must demonstrate improved urgent-alert detection without unacceptable increases in false activations before being recommended for firmware integration.
