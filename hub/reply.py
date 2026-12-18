@@ -27,7 +27,7 @@ TEMPLATES = {
     "urgent": "A visitor says it is URGENT. Please come to the door now.",
     "dnd_on": "Do not disturb is ON: rings and messages are held, urgent visitors still get through.",
     "dnd_off": "Do not disturb is OFF.",
-    "held": "A visitor rang, but do not disturb is on: held for later.",
+    "held": "Do not disturb is on. This visitor's request was held for later.",
 }
 
 PROMPT = ("You are a smart doorbell talking to the owner of the house. Write ONE short, friendly sentence "

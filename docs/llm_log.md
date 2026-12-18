@@ -121,3 +121,10 @@ Compare:
 **Proposed; not yet evaluated.**
 
 The modification is an experimental hypothesis. It must demonstrate improved urgent-alert detection without unacceptable increases in false activations before being recommended for firmware integration.
+## Hardware integration and verification assistance
+
+Rhea asked Codex to audit the integrated project and prepare the physical run. The first sandboxed compile failed while launching the Windows compiler. The same build succeeded with direct access to the installed toolchain. The committed model headers were reproduced from both frozen checkpoints after the exporter was made compatible with Python 3.11.
+
+The repository's tuned threshold existed in the Python twin only. Codex added a configurable `shake_thr` to the sketch and exposed it in `GET` and `INFO`. The twin reproduced the existing before-and-after scores on both provided scenes. The shake override was derived after looking at Day 2, so the team treats that run as development evidence and reserves the instructor's day as an untouched evaluation.
+
+The first short serial check passed, but the initial 300-second run stopped after a 30-second interval with no detections. Codex initially proceeded from the short check to measurement and found that the laptop reader treated expected silence as a connection failure. It now waits through quiet periods and still requires the final summary and full frame counts. That first full attempt remains marked invalid and is excluded from scoring.

@@ -98,16 +98,18 @@ def main():
     if not r.startswith("READY"): sys.exit(r)
     events, actions, replies, summary, problems = [], [], [], {}, []
     reader_done = threading.Event()
+    stop_reader = threading.Event()
     hubq = queue.Queue()
     t_wall0 = time.perf_counter()
 
     def reader():
         try:
-            while True:
+            while not stop_reader.is_set():
                 try:
-                    kind, seq, p = b.read_frame(timeout=30)
+                    kind, seq, p = b.read_frame(timeout=0.5)
                 except TimeoutError:
-                    problems.append("the board sent nothing for 30 s"); return
+                    # A valid stream can have long stretches without detections.
+                    continue
                 now = time.perf_counter() - t_wall0
                 if kind == "V":
                     tms, k, c, prob, us = struct.unpack("<IBBfI", p)
@@ -173,6 +175,9 @@ def main():
         pass
     wall = time.perf_counter() - t0
     reader_done.wait(timeout=20)
+    stop_reader.set()
+    th.join()
+    b.close()
     if hw:                                                          # every action gets its reply before saving
         t_wait = time.perf_counter()
         while not hubq.empty() or len(replies) < len(actions):

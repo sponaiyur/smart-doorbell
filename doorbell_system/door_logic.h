@@ -19,6 +19,7 @@ struct Settings {
   float word_cool = 1.0f;   // seconds to ignore words after one is found
   int   gest_hop = 10;      // run the gesture model every N motion samples (1 sample = 20 ms)
   float gest_thr = 0.80f;
+  float shake_thr = -1.0f;  // negative uses gest_thr for shake as well
   int   gest_need = 2;
   float gest_cool = 2.0f;
   float awake = 6.0f;       // seconds the door stays awake after a visitor
@@ -34,6 +35,7 @@ static bool settingsSet(const char *name, const char *val) {
   else if (!strcmp(name, "word_cool")) S.word_cool = v;
   else if (!strcmp(name, "gest_hop")) S.gest_hop = v < 1 ? 1 : (int)v;
   else if (!strcmp(name, "gest_thr")) S.gest_thr = v;
+  else if (!strcmp(name, "shake_thr")) S.shake_thr = v;
   else if (!strcmp(name, "gest_need")) S.gest_need = v < 1 ? 1 : (int)v;
   else if (!strcmp(name, "gest_cool")) S.gest_cool = v;
   else if (!strcmp(name, "awake")) S.awake = v;
@@ -46,9 +48,11 @@ struct Detector {
   int last = -1, run = 0;
   float lastFire = -1e9f;
   // returns the class if this run of the model completes a detection, else -1
-  int step(float t, const float *p, int n, float thr, int need, float cool) {
+  int step(float t, const float *p, int n, float thr, int need, float cool,
+           int overrideClass = -1, float overrideThreshold = -1.0f) {
     int k = 0;
     for (int i = 1; i < n; i++) if (p[i] > p[k]) k = i;
+    if (k == overrideClass && overrideThreshold >= 0.0f) thr = overrideThreshold;
     if (k == ignoreA || k == ignoreB || p[k] < thr) { last = -1; run = 0; return -1; }
     run = (k == last) ? run + 1 : 1;
     last = k;
@@ -63,6 +67,7 @@ static const char *ACTION_NAMES[] = {"visitor", "ring", "message", "cancel", "ur
 
 // word classes:    0 on, 1 off, 2 stop, 3 go, 4 _unknown, 5 _silence
 // gesture classes: 0 idle, 1 wave, 2 circle, 3 shake, 4 knock, 5 tilt
+constexpr int GESTURE_SHAKE = 3;
 struct Door {
   float awakeUntil = -1.0f;
   int onWord(float t, int w) {
@@ -75,7 +80,7 @@ struct Door {
     if (g == 1 || g == 4) { awakeUntil = t + S.awake; return A_VISITOR; }   // wave, knock
     if (g == 5) return A_DND;                                                // tilt
     if (t > awakeUntil + 1e-3f) return A_NONE;
-    int a = (g == 2) ? A_MESSAGE : (g == 3) ? A_URGENT : A_NONE;
+    int a = (g == 2) ? A_MESSAGE : (g == GESTURE_SHAKE) ? A_URGENT : A_NONE;
     if (a != A_NONE) awakeUntil = -1.0f;
     return a;
   }

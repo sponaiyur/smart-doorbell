@@ -24,6 +24,8 @@
 
 **Find your team number in `TEAMS.csv`.** Use only your own number.
 
+Team 15's [Windows hardware and demo runbook](docs/hardware_runbook.md) records the COM/UART setup, the local Assignment 1 hub, and the commands for both evaluation days and the live demo.
+
 ---
 
 ## 1. The complete doorbell

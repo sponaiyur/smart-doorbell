@@ -25,11 +25,13 @@ def fail(msg):
     raise SystemExit(f"export_model.py: {msg}")
 
 
+def cfloat(v):
+    text = f"{float(v):.9g}"
+    return (text if any(c in text for c in ".en") else text + ".0") + "f"
+
+
 def arr(name, a, ctype, per_line=16):
     flat = a.ravel()
-    def cfloat(v):                      # a C float literal: 0 -> 0.0f, 1e-05 -> 1e-05f
-        t = f"{float(v):.9g}"
-        return (t if any(c in t for c in ".en") else t + ".0") + "f"
     fmt = cfloat if ctype == "float" else str
     body = ",\n  ".join(", ".join(fmt(v) for v in flat[i:i + per_line]) for i in range(0, len(flat), per_line))
     return f"alignas(16) static const {ctype} {name}[{len(flat)}] = {{\n  {body}\n}};\n"
@@ -92,7 +94,8 @@ def main():
           f"static const void *const {P}_W[{n}] = {{{', '.join(f'{P}_L{i}_W' for i in range(n))}}};",
           f"static const void *const {P}_B[{n}] = {{{', '.join(f'{P}_L{i}_B' for i in range(n))}}};",
           f"static const MlpModel {P}_MODEL = {{\"{name}\", {int(kind == 'int8')}, {bits}, {n}, {P}_SIZES, {P}_W, {P}_B, "
-          f"{K['channels']}, {P}_MU, {P}_SD, {float(np.float32(in_scale)):.9g}{"" if "." in f"{float(np.float32(in_scale)):.9g}" or "e" in f"{float(np.float32(in_scale)):.9g}" else ".0"}f, {P}_REQUANT, {float(np.float32(out_scale)):.9g}{"" if "." in f"{float(np.float32(out_scale)):.9g}" or "e" in f"{float(np.float32(out_scale)):.9g}" else ".0"}f, "
+          f"{K['channels']}, {P}_MU, {P}_SD, {cfloat(np.float32(in_scale))}, "
+          f"{P}_REQUANT, {cfloat(np.float32(out_scale))}, "
           f"\"{','.join(K['classes'])}\", {len(K['classes'])}}};"]
     out = os.path.join("doorbell_system", f"{a.role}_model.h")
     open(out, "w").write("\n".join(h) + "\n")

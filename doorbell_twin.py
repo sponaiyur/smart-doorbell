@@ -29,7 +29,7 @@ from team_audio import CLASSES as WORDS
 from team_motion import GESTURES
 
 DEFAULTS = dict(word_hop=10, word_thr=0.80, word_need=2, word_cool=1.0,
-                gest_hop=10, gest_thr=0.80, gest_need=2, gest_cool=2.0, awake=6.0)
+                gest_hop=10, gest_thr=0.80, shake_thr=-1.0, gest_need=2, gest_cool=2.0, awake=6.0)
 FS, WIN, HOP, NFFT, MELS, MFCC = 16000, 480, 320, 512, 40, 13
 FRAMES = 49
 
@@ -119,9 +119,11 @@ def run_twin(team, word_path, gest_path, settings, audio, imu):
     mf = features(audio.astype(np.float32) / 32767, FS, WIN, HOP, NFFT, MELS, MFCC).astype(np.float32)
     wd = Detector(WORDS, ("_unknown", "_silence"), S["word_thr"], int(S["word_need"]), S["word_cool"])
     gest_thresholds = {
-    "_default": S["gest_thr"],
-        **S.get("gest_thr_by_label", {})
+        "_default": S["gest_thr"],
+        **S.get("gest_thr_by_label", {}),
     }
+    if S["shake_thr"] >= 0:
+        gest_thresholds["shake"] = S["shake_thr"]
     gd = Detector(GESTURES, ("idle",), gest_thresholds, int(S["gest_need"]), S["gest_cool"])
     door = Door(S["awake"])
     timeline = []
